@@ -151,6 +151,7 @@ data class LauncherPreferences(
     val use24HourClock: Boolean = false,
     val showIconsInDrawer: Boolean = false,
     val showScreenTimeOnHome: Boolean = true,
+    val showMusicWidgetOnHome: Boolean = true,
     val strictMode: Boolean = false,
     val vaultPin: String? = null,
     val requireHoldForVault: Boolean = true,

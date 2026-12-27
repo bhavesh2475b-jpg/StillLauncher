@@ -12,7 +12,8 @@
 - **Pomodoro Timer (Subject & Topic-Wise)** — Persisted timer (`Focus` / `Short Break` / `Long Break` / `Paused`), customizable **Subjects** and nested **Topics**, presets (*Classic 25/5*, *Deep 50/10*, *Sprint 15/3*, plus custom saved presets), optional distraction blocking during focus rounds, and a live Home screen card.
 - **Detailed Pomodoro Stats** — Today / 7 Days / All Time totals, completion rate, average round length, **current & best day streaks**, 7-day rolling focus pill chart, **Subject-wise** and **Topic-wise** breakdowns, and recent session history.
 - **Custom Time Everywhere** — Reusable custom duration dialog across Focus sessions (with saved custom presets), Pomodoro rounds, per-app daily limits (`1–720m`), Mindful Pause intention timers (`1–120m`), daily screen time goal (`15–960m`), and breathing pause length (`3–120s`).
-- **Search in Settings** — Live pill search bar filtering appearance, clock styles, Pomodoro, friction controls, Vault PIN, and Android setup by title or keyword.
+- **Music Widget on Home** — Optional expressive media controller (`NotificationListenerService` + `MediaSessionManager`, zero notification content read or stored) displaying album art, track/artist, animated wavy progress bar, previous/play-pause/next controls, and one-tap jump to the active player. Add or hide it anytime from **Settings → Music widget on Home** or by **long-pressing the Home background**.
+- **Search in Settings** — Live pill search bar filtering appearance, clock styles, Music widget, Pomodoro, friction controls, Vault PIN, and Android setup by title or keyword.
 - **Focus Sessions & Bedtime Downtime** — Start timed Focus Sessions with presets, saved custom durations, custom labels, circular wavy countdown, and optional **Strict Lock**, or schedule overnight Bedtime Downtime with automatic **Night Calm Monochrome** dimming.
 - **Real Screen Time Tracking** — Uses Android `UsageStatsManager` (`UsageEvents`) on-device for daily totals, open counts, per-app breakdowns, and a 7-day rolling pill bar chart.
 - **Optional Focus Guard (`AccessibilityService`)** — Watches *only* the foreground package name (`canRetrieveWindowContent="false"`) so blocked apps, daily limits, Focus Sessions, and Downtime stay enforced even if opened from notifications or recents.
@@ -21,16 +22,18 @@
 ## Build & Install
 
 ```bash
-gradle testDebugUnitTest assembleDebug
+gradle testDebugUnitTest assembleRelease
 ```
 
-Install the debug APK onto a connected Android device or emulator:
+Install the minified release APK onto a connected Android device or emulator:
 
 ```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Then set **Still** as your default Home app, and optionally grant **Usage Access** (for screen time & daily limits) and **Focus Guard** (for global blocking across notifications & recents) from **Settings → Android setup**.
+For permanent private release signing in GitHub Actions, add `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` under **Settings → Secrets and variables → Actions**.
+
+Then set **Still** as your default Home app, and optionally grant **Usage Access** (screen time & daily limits), **Media Access** (Music widget), and **Focus Guard** (global blocking across notifications & recents) from **Settings → Android setup**.
 
 ## Project Layout
 

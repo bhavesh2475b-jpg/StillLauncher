@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
@@ -85,6 +86,7 @@ fun SettingsScreen(
     onSetUse24Hour: (Boolean) -> Unit,
     onSetShowIconsInDrawer: (Boolean) -> Unit,
     onSetShowScreenTimeOnHome: (Boolean) -> Unit,
+    onSetShowMusicWidgetOnHome: (Boolean) -> Unit,
     onSetStrictMode: (Boolean) -> Unit,
     onSetVaultPin: (String?) -> Unit,
     onSetRequireHoldForVault: (Boolean) -> Unit,
@@ -93,6 +95,7 @@ fun SettingsScreen(
     onOpenDefaultHome: () -> Unit,
     onOpenUsageAccess: () -> Unit,
     onOpenAccessibility: () -> Unit,
+    onOpenMediaAccess: () -> Unit,
     onBack: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -111,9 +114,10 @@ fun SettingsScreen(
     val showTheme = matches("theme", "dark", "light", "amoled", "black", "palette", "color", "wallpaper", "sage", "clay", "slate", "monochrome", "e-ink", "appearance", "expressive")
     val showClockStyle = matches("clock", "style", "minimal", "stacked", "pebble", "analog", "editorial", "serif", "tiles", "words", "home", "appearance")
     val showDrawerIcons = matches("icons", "drawer", "grayscale", "text", "appearance", "apps")
-    val showScreenTimeCard = matches("screen time", "home", "card", "budget", "bar", "wavy", "appearance")
+    val showScreenTimeCard = matches("screen time", "home", "card", "budget", "bar", "wavy", "widget", "appearance")
+    val showMusicWidget = matches("music", "media", "player", "widget", "now playing", "spotify", "song", "home", "controls", "appearance")
     val show24Hour = matches("24-hour", "clock", "time", "format", "am", "pm", "downtime")
-    val showAppearanceHeader = showTheme || showClockStyle || showDrawerIcons || showScreenTimeCard || show24Hour
+    val showAppearanceHeader = showTheme || showClockStyle || showDrawerIcons || showScreenTimeCard || showMusicWidget || show24Hour
 
     val showBudgetAndPause = matches("budget", "daily", "goal", "screen time", "pause", "breathing", "delay", "custom", "time", "duration", "friction")
     val showStrictMode = matches("strict", "block", "override", "bypass", "lock", "friction")
@@ -124,7 +128,8 @@ fun SettingsScreen(
     val showDefaultHome = matches("default", "home", "launcher", "android", "setup", "permission")
     val showUsageAccess = matches("usage", "access", "screen time", "permission", "android", "setup")
     val showFocusGuard = matches("focus guard", "accessibility", "blocker", "service", "permission", "android", "setup")
-    val showSetupHeader = showDefaultHome || showUsageAccess || showFocusGuard
+    val showMediaAccess = matches("media", "music", "notification", "listener", "access", "permission", "android", "setup", "widget")
+    val showSetupHeader = showDefaultHome || showUsageAccess || showFocusGuard || showMediaAccess
 
     val anyVisible = showVault || showPomodoro || showAppearanceHeader || showFrictionHeader || showSetupHeader
 
@@ -373,6 +378,17 @@ fun SettingsScreen(
             }
         }
 
+        if (showMusicWidget) {
+            item {
+                SettingToggleCard(
+                    title = "Music widget on Home",
+                    subtitle = "Control currently playing music, podcasts, or audio on Home",
+                    checked = preferences.showMusicWidgetOnHome,
+                    onCheckedChange = onSetShowMusicWidgetOnHome
+                )
+            }
+        }
+
         if (show24Hour) {
             item {
                 SettingToggleCard(
@@ -559,6 +575,17 @@ fun SettingsScreen(
                     title = "Focus Guard (Accessibility)",
                     granted = systemStatus.isBlockerServiceEnabled,
                     onClick = onOpenAccessibility
+                )
+            }
+        }
+
+        if (showMediaAccess) {
+            item {
+                PermissionStatusRow(
+                    icon = Icons.Rounded.MusicNote,
+                    title = "Media Access (Music widget)",
+                    granted = systemStatus.hasMediaAccess,
+                    onClick = onOpenMediaAccess
                 )
             }
         }

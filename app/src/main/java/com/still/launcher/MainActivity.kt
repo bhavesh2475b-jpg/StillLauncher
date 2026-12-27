@@ -69,6 +69,7 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
     val wellbeing by viewModel.wellbeing.collectAsStateWithLifecycle()
+    val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val systemStatus by viewModel.systemStatus.collectAsStateWithLifecycle()
     val route by viewModel.route.collectAsStateWithLifecycle()
     val pendingDecision by viewModel.pendingDecision.collectAsStateWithLifecycle()
@@ -118,6 +119,7 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
                             preferences = preferences,
                             installedApps = installedApps,
                             wellbeing = wellbeing,
+                            nowPlaying = nowPlaying,
                             systemStatus = systemStatus,
                             onLaunchApp = viewModel::requestLaunch,
                             onAppLongPress = viewModel::openAppOptions,
@@ -133,7 +135,14 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
                             onOpenCamera = viewModel::openCamera,
                             onRequestDefaultHome = viewModel::openDefaultHomeSettings,
                             onDismissOnboarding = viewModel::dismissOnboarding,
-                            onSetClockStyle = viewModel::setClockStyle
+                            onSetClockStyle = viewModel::setClockStyle,
+                            onSetShowMusicWidget = viewModel::setShowMusicWidgetOnHome,
+                            onSetShowScreenTimeCard = viewModel::setShowScreenTimeOnHome,
+                            onMediaPlayPause = viewModel::mediaPlayPause,
+                            onMediaSkipPrevious = viewModel::mediaSkipPrevious,
+                            onMediaSkipNext = viewModel::mediaSkipNext,
+                            onOpenActivePlayer = viewModel::openActivePlayer,
+                            onRequestMediaAccess = viewModel::openMediaAccessSettings
                         )
 
                         LauncherRoute.Drawer -> AppDrawerScreen(
@@ -203,6 +212,7 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
                             onSetUse24Hour = viewModel::setUse24Hour,
                             onSetShowIconsInDrawer = viewModel::setShowIconsInDrawer,
                             onSetShowScreenTimeOnHome = viewModel::setShowScreenTimeOnHome,
+                            onSetShowMusicWidgetOnHome = viewModel::setShowMusicWidgetOnHome,
                             onSetStrictMode = viewModel::setStrictMode,
                             onSetVaultPin = viewModel::setVaultPin,
                             onSetRequireHoldForVault = viewModel::setRequireHoldForVault,
@@ -211,6 +221,7 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
                             onOpenDefaultHome = viewModel::openDefaultHomeSettings,
                             onOpenUsageAccess = viewModel::openUsageAccessSettings,
                             onOpenAccessibility = viewModel::openAccessibilitySettings,
+                            onOpenMediaAccess = viewModel::openMediaAccessSettings,
                             onBack = viewModel::goHome
                         )
 

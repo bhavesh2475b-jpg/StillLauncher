@@ -55,12 +55,15 @@ import com.still.launcher.SystemStatus
 import com.still.launcher.data.ClockStyle
 import com.still.launcher.data.InstalledApp
 import com.still.launcher.data.LauncherPreferences
+import com.still.launcher.data.NowPlayingState
 import com.still.launcher.data.WellbeingSnapshot
 import com.still.launcher.ui.components.ClockStylePickerSheet
 import com.still.launcher.ui.components.ExpressiveClock
+import com.still.launcher.ui.components.ExpressiveMusicWidget
 import com.still.launcher.ui.components.ExpressiveScreenTimeBar
 import com.still.launcher.ui.components.ExpressiveShapeBadge
 import com.still.launcher.ui.components.FloatingToolbarDock
+import com.still.launcher.ui.components.HomeWidgetsSheet
 import com.still.launcher.ui.components.StatusPill
 import com.still.launcher.util.BlockPolicyEngine
 import com.still.launcher.util.TimeFormat
@@ -77,6 +80,7 @@ fun HomeScreen(
     preferences: LauncherPreferences,
     installedApps: List<InstalledApp>,
     wellbeing: WellbeingSnapshot,
+    nowPlaying: NowPlayingState,
     systemStatus: SystemStatus,
     onLaunchApp: (InstalledApp) -> Unit,
     onAppLongPress: (InstalledApp) -> Unit,
@@ -92,7 +96,14 @@ fun HomeScreen(
     onOpenCamera: () -> Unit,
     onRequestDefaultHome: () -> Unit,
     onDismissOnboarding: () -> Unit,
-    onSetClockStyle: (ClockStyle) -> Unit
+    onSetClockStyle: (ClockStyle) -> Unit,
+    onSetShowMusicWidget: (Boolean) -> Unit,
+    onSetShowScreenTimeCard: (Boolean) -> Unit,
+    onMediaPlayPause: () -> Unit,
+    onMediaSkipPrevious: () -> Unit,
+    onMediaSkipNext: () -> Unit,
+    onOpenActivePlayer: () -> Unit,
+    onRequestMediaAccess: () -> Unit
 ) {
     val localDateTime = remember(nowMillis / 60_000L) {
         LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMillis), ZoneId.systemDefault())
@@ -101,6 +112,7 @@ fun HomeScreen(
         DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault())
     }
     var showClockPicker by remember { mutableStateOf(false) }
+    var showWidgetsSheet by remember { mutableStateOf(false) }
 
     val focusActive = preferences.focusSession.isActive(nowMillis)
     val pomoActive = preferences.pomodoroState.hasSessionStarted()
@@ -121,6 +133,12 @@ fun HomeScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .combinedClickable(
+                onClick = {},
+                onLongClick = { showWidgetsSheet = true },
+                indication = null,
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            )
             .pointerInput(Unit) {
                 var accumulatedDrag = 0f
                 detectVerticalDragGestures(
@@ -309,7 +327,20 @@ fun HomeScreen(
                     dailyBudgetMinutes = preferences.dailyBudgetMinutes,
                     onClick = onOpenWellbeing
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            if (preferences.showMusicWidgetOnHome) {
+                ExpressiveMusicWidget(
+                    state = nowPlaying,
+                    onPlayPause = onMediaPlayPause,
+                    onSkipPrevious = onMediaSkipPrevious,
+                    onSkipNext = onMediaSkipNext,
+                    onOpenPlayer = onOpenActivePlayer,
+                    onRequestMediaAccess = onRequestMediaAccess,
+                    onHideWidget = { showWidgetsSheet = true }
+                )
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
             // Gentle onboarding chip if not default launcher
@@ -437,7 +468,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "Swipe up for all apps · Hold any app to curb",
+                    text = "Swipe up for apps · Hold home for widgets",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 )
@@ -474,6 +505,17 @@ fun HomeScreen(
             use24Hour = preferences.use24HourClock,
             onSelect = onSetClockStyle,
             onDismiss = { showClockPicker = false }
+        )
+    }
+
+    if (showWidgetsSheet) {
+        HomeWidgetsSheet(
+            showMusicWidget = preferences.showMusicWidgetOnHome,
+            showScreenTimeCard = preferences.showScreenTimeOnHome,
+            onToggleMusicWidget = onSetShowMusicWidget,
+            onToggleScreenTimeCard = onSetShowScreenTimeCard,
+            onOpenClockStyles = { showClockPicker = true },
+            onDismiss = { showWidgetsSheet = false }
         )
     }
 }

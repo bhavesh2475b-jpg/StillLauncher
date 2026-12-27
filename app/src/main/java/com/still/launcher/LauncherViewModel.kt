@@ -13,6 +13,7 @@ import com.still.launcher.data.InstalledApp
 import com.still.launcher.data.LaunchDecision
 import com.still.launcher.data.LauncherPreferences
 import com.still.launcher.data.LauncherRoute
+import com.still.launcher.data.NowPlayingState
 import com.still.launcher.data.PomodoroActiveState
 import com.still.launcher.data.PomodoroPhase
 import com.still.launcher.data.PomodoroPreset
@@ -35,7 +36,8 @@ import kotlinx.coroutines.launch
 data class SystemStatus(
     val isDefaultHome: Boolean = false,
     val hasUsagePermission: Boolean = false,
-    val isBlockerServiceEnabled: Boolean = false
+    val isBlockerServiceEnabled: Boolean = false,
+    val hasMediaAccess: Boolean = false
 )
 
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
@@ -44,6 +46,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val prefsStore = app.preferencesStore
     private val appRepo = app.appRepository
     private val usageRepo = app.usageStatsRepository
+    private val mediaRepo = app.mediaRepository
+
+    val nowPlaying: StateFlow<NowPlayingState> = mediaRepo.nowPlaying
 
     val preferences: StateFlow<LauncherPreferences> = prefsStore.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, LauncherPreferences())
@@ -100,11 +105,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshStatusAndUsage() {
         viewModelScope.launch {
+            mediaRepo.refresh()
             val hasUsage = usageRepo.hasUsageStatsPermission()
             _systemStatus.value = SystemStatus(
                 isDefaultHome = appRepo.isDefaultLauncher(),
                 hasUsagePermission = hasUsage,
-                isBlockerServiceEnabled = appRepo.isBlockerServiceEnabled()
+                isBlockerServiceEnabled = appRepo.isBlockerServiceEnabled(),
+                hasMediaAccess = mediaRepo.hasMediaAccess()
             )
             _wellbeing.value = usageRepo.loadWellbeingSnapshot()
         }
@@ -670,6 +677,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setShowScreenTimeOnHome(show: Boolean) = viewModelScope.launch {
         prefsStore.update { it.copy(showScreenTimeOnHome = show) }
     }
+
+    fun setShowMusicWidgetOnHome(show: Boolean) = viewModelScope.launch {
+        prefsStore.update { it.copy(showMusicWidgetOnHome = show) }
+    }
+
+    fun mediaPlayPause() = mediaRepo.playPause()
+    fun mediaSkipNext() = mediaRepo.skipNext()
+    fun mediaSkipPrevious() = mediaRepo.skipPrevious()
+    fun openActivePlayer() = mediaRepo.openActivePlayer()
+    fun openMediaAccessSettings() = mediaRepo.openNotificationListenerSettings()
 
     fun setStrictMode(enabled: Boolean) = viewModelScope.launch {
         prefsStore.update { it.copy(strictMode = enabled) }
