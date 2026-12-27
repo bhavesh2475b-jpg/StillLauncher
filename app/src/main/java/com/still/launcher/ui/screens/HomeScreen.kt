@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,6 +83,7 @@ fun HomeScreen(
     onOpenDrawer: () -> Unit,
     onOpenWellbeing: () -> Unit,
     onOpenFocus: () -> Unit,
+    onOpenPomodoro: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenClock: () -> Unit,
     onOpenCalendar: () -> Unit,
@@ -101,6 +103,7 @@ fun HomeScreen(
     var showClockPicker by remember { mutableStateOf(false) }
 
     val focusActive = preferences.focusSession.isActive(nowMillis)
+    val pomoActive = preferences.pomodoroState.hasSessionStarted()
     val downtimeActive = BlockPolicyEngine.isDowntimeActive(preferences.downtime, nowMillis)
 
     val pinnedApps = remember(installedApps, preferences.rules) {
@@ -141,7 +144,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(horizontal = 24.dp)
         ) {
-            // Top bar: calm status indicator + Settings
+            // Top bar: calm status indicator + Pomodoro + Settings
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -172,12 +175,21 @@ fun HomeScreen(
                         )
                     }
                 }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = "Settings",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onOpenPomodoro) {
+                        Icon(
+                            imageVector = Icons.Rounded.Timer,
+                            contentDescription = "Pomodoro timer",
+                            tint = if (pomoActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = "Settings",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
@@ -207,8 +219,50 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // Active Focus Session card OR Screen Time Summary card
-            if (focusActive) {
+            // Active Pomodoro OR Focus Session card OR Screen Time Summary card
+            if (pomoActive) {
+                val p = preferences.pomodoroState
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    onClick = onOpenPomodoro,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ExpressiveShapeBadge(
+                            shape = MaterialShapes.Cookie9Sided.toShape(),
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            size = 48.dp
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Timer,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${p.subjectName} · ${p.topicName}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = "${p.phase.label}${if (p.isPaused) " (Paused)" else ""} · ${TimeFormat.formatCountdown(p.remainingMillis(nowMillis))} left",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            } else if (focusActive) {
                 Surface(
                     shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,

@@ -31,6 +31,7 @@ import com.still.launcher.ui.screens.BlockedAppOverlay
 import com.still.launcher.ui.screens.FocusScreen
 import com.still.launcher.ui.screens.HomeScreen
 import com.still.launcher.ui.screens.MindfulPauseOverlay
+import com.still.launcher.ui.screens.PomodoroScreen
 import com.still.launcher.ui.screens.SettingsScreen
 import com.still.launcher.ui.screens.VaultScreen
 import com.still.launcher.ui.screens.WellbeingScreen
@@ -123,6 +124,7 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
                             onOpenDrawer = { viewModel.navigate(LauncherRoute.Drawer) },
                             onOpenWellbeing = { viewModel.navigate(LauncherRoute.Wellbeing) },
                             onOpenFocus = { viewModel.navigate(LauncherRoute.Focus) },
+                            onOpenPomodoro = { viewModel.navigate(LauncherRoute.Pomodoro) },
                             onOpenSettings = { viewModel.navigate(LauncherRoute.Settings) },
                             onOpenClock = viewModel::openClock,
                             onOpenCalendar = viewModel::openCalendar,
@@ -162,6 +164,30 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
                             onStartFocus = viewModel::startFocusSession,
                             onEndFocus = viewModel::endFocusSession,
                             onUpdateDowntime = viewModel::updateDowntime,
+                            onAddCustomPreset = viewModel::addCustomFocusPreset,
+                            onRemoveCustomPreset = viewModel::removeCustomFocusPreset,
+                            onOpenPomodoro = { viewModel.navigate(LauncherRoute.Pomodoro) },
+                            onBack = viewModel::goHome
+                        )
+
+                        LauncherRoute.Pomodoro -> PomodoroScreen(
+                            nowMillis = nowMillis,
+                            preferences = preferences,
+                            onSelectSubject = viewModel::selectPomodoroSubject,
+                            onSelectTopic = viewModel::selectPomodoroTopic,
+                            onApplyPreset = viewModel::applyPomodoroPreset,
+                            onSetCustomDurations = viewModel::setCustomPomodoroDurations,
+                            onSetBlockApps = viewModel::setPomodoroBlockApps,
+                            onStart = viewModel::startPomodoro,
+                            onPause = viewModel::pausePomodoro,
+                            onSkip = viewModel::skipPomodoroPhase,
+                            onCompleteEarly = viewModel::completePomodoroRoundEarly,
+                            onReset = viewModel::resetPomodoro,
+                            onAddSubject = viewModel::addPomodoroSubject,
+                            onDeleteSubject = viewModel::deletePomodoroSubject,
+                            onAddTopic = viewModel::addPomodoroTopic,
+                            onDeleteTopic = viewModel::deletePomodoroTopic,
+                            onDeleteRecord = viewModel::deletePomodoroHistoryRecord,
                             onBack = viewModel::goHome
                         )
 
@@ -181,6 +207,7 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
                             onSetVaultPin = viewModel::setVaultPin,
                             onSetRequireHoldForVault = viewModel::setRequireHoldForVault,
                             onOpenVault = { viewModel.navigate(LauncherRoute.Vault) },
+                            onOpenPomodoro = { viewModel.navigate(LauncherRoute.Pomodoro) },
                             onOpenDefaultHome = viewModel::openDefaultHomeSettings,
                             onOpenUsageAccess = viewModel::openUsageAccessSettings,
                             onOpenAccessibility = viewModel::openAccessibilitySettings,

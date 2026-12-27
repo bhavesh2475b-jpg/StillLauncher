@@ -27,10 +27,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.still.launcher.data.LaunchDecision
+import com.still.launcher.ui.components.CustomDurationDialog
 import com.still.launcher.ui.components.HoldToConfirmButton
 import com.still.launcher.ui.components.StatusPill
 import com.still.launcher.util.TimeFormat
@@ -64,6 +68,7 @@ fun MindfulPauseOverlay(
 ) {
     var secondsLeft by remember(decision.packageName) { mutableIntStateOf(decision.waitSeconds) }
     var chosenMinutes by remember(decision.packageName) { mutableIntStateOf(5) }
+    var showCustomIntention by remember { mutableStateOf(false) }
 
     LaunchedEffect(decision.packageName) {
         while (secondsLeft > 0) {
@@ -167,15 +172,29 @@ fun MindfulPauseOverlay(
 
                 Spacer(Modifier.height(18.dp))
 
-                // Intention timer chips
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(2, 5, 10).forEach { minutes ->
+                // Intention timer chips + Custom
+                val defaultIntentions = listOf(2, 5, 10)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    defaultIntentions.forEach { minutes ->
                         FilterChip(
                             selected = chosenMinutes == minutes,
                             onClick = { chosenMinutes = minutes },
-                            label = { Text("${minutes} min") }
+                            label = { Text("${minutes}m") }
                         )
                     }
+                    if (chosenMinutes !in defaultIntentions) {
+                        FilterChip(
+                            selected = true,
+                            onClick = { showCustomIntention = true },
+                            label = { Text("${chosenMinutes}m") }
+                        )
+                    }
+                    InputChip(
+                        selected = false,
+                        onClick = { showCustomIntention = true },
+                        label = { Text("Custom") },
+                        leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(15.dp)) }
+                    )
                 }
             }
 
@@ -204,12 +223,29 @@ fun MindfulPauseOverlay(
                         text = if (secondsLeft > 0) {
                             "Wait ${secondsLeft}s to open"
                         } else {
-                            "Open for ${chosenMinutes}m"
+                            "Open for ${TimeFormat.formatDuration(chosenMinutes * 60_000L)}"
                         }
                     )
                 }
             }
         }
+    }
+
+    if (showCustomIntention) {
+        CustomDurationDialog(
+            title = "Custom intention timer",
+            subtitle = "How many minutes do you intend to spend in ${decision.displayName}?",
+            unitLabel = "min",
+            initialValue = chosenMinutes,
+            minValue = 1,
+            maxValue = 120,
+            steps = listOf(-1, 5, 10),
+            onDismiss = { showCustomIntention = false },
+            onConfirm = { minutes, _ ->
+                chosenMinutes = minutes
+                showCustomIntention = false
+            }
+        )
     }
 }
 

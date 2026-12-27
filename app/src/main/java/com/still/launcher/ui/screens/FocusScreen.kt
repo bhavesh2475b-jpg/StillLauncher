@@ -23,9 +23,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,8 +39,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -55,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.still.launcher.data.DowntimeSchedule
 import com.still.launcher.data.LauncherPreferences
 import com.still.launcher.ui.components.BackHeader
+import com.still.launcher.ui.components.CustomDurationDialog
 import com.still.launcher.ui.components.SectionHeader
 import com.still.launcher.ui.components.StatusPill
 import com.still.launcher.util.BlockPolicyEngine
@@ -72,6 +81,9 @@ fun FocusScreen(
     onStartFocus: (label: String, durationMinutes: Int, strictLock: Boolean) -> Unit,
     onEndFocus: () -> Unit,
     onUpdateDowntime: ((DowntimeSchedule) -> DowntimeSchedule) -> Unit,
+    onAddCustomPreset: (Int) -> Unit,
+    onRemoveCustomPreset: (Int) -> Unit,
+    onOpenPomodoro: () -> Unit,
     onBack: () -> Unit
 ) {
     val focus = preferences.focusSession
@@ -84,6 +96,8 @@ fun FocusScreen(
 
     var editingStartTime by remember { mutableStateOf(false) }
     var editingEndTime by remember { mutableStateOf(false) }
+    var showCustomDuration by remember { mutableStateOf(false) }
+    var showCustomLabelDialog by remember { mutableStateOf(false) }
 
     val statusPadding = WindowInsets.statusBars.asPaddingValues()
     val navPadding = WindowInsets.navigationBars.asPaddingValues()
@@ -91,6 +105,8 @@ fun FocusScreen(
     val allowedCount = remember(preferences.rules) {
         preferences.rules.values.count { it.allowedInFocus }
     }
+
+    val pomoState = preferences.pomodoroState
 
     LazyColumn(
         contentPadding = PaddingValues(
@@ -108,6 +124,42 @@ fun FocusScreen(
                 backIcon = Icons.AutoMirrored.Rounded.ArrowBack,
                 onBack = onBack
             )
+        }
+
+        // Pomodoro Timer entry card
+        item {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                onClick = onOpenPomodoro,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Timer,
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp)
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Pomodoro Timer", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = if (pomoState.hasSessionStarted()) {
+                                "${pomoState.subjectName} · ${pomoState.topicName} — ${TimeFormat.formatCountdown(pomoState.remainingMillis(nowMillis))}"
+                            } else {
+                                "Subject & topic-wise mode with detailed stats"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                }
+            }
         }
 
         // Focus Session hero card
@@ -191,6 +243,7 @@ fun FocusScreen(
                         val labels = listOf("Deep Work", "Study", "Unplug", "Read")
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             labels.forEach { label ->
@@ -200,22 +253,73 @@ fun FocusScreen(
                                     label = { Text(label) }
                                 )
                             }
+                            if (selectedLabel !in labels) {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { showCustomLabelDialog = true },
+                                    label = { Text(selectedLabel) }
+                                )
+                            }
+                            InputChip(
+                                selected = false,
+                                onClick = { showCustomLabelDialog = true },
+                                label = { Text("Custom") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
+                                }
+                            )
                         }
 
                         Spacer(Modifier.height(12.dp))
 
-                        val durations = listOf(15, 25, 45, 60, 90)
+                        val defaultDurations = listOf(15, 25, 45, 60, 90)
+                        val customExtras = preferences.customFocusPresets.filterNot { it in defaultDurations }
+                        val allChipDurations = defaultDurations + customExtras
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            durations.forEach { min ->
+                            defaultDurations.forEach { min ->
                                 FilterChip(
                                     selected = selectedMinutes == min,
                                     onClick = { selectedMinutes = min },
                                     label = { Text("${min}m") }
                                 )
                             }
+                            customExtras.forEach { min ->
+                                InputChip(
+                                    selected = selectedMinutes == min,
+                                    onClick = { selectedMinutes = min },
+                                    label = { Text("${min}m") },
+                                    trailingIcon = {
+                                        IconButton(
+                                            onClick = {
+                                                onRemoveCustomPreset(min)
+                                                if (selectedMinutes == min) selectedMinutes = 25
+                                            },
+                                            modifier = Modifier.size(18.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Close, contentDescription = "Remove preset", modifier = Modifier.size(14.dp))
+                                        }
+                                    }
+                                )
+                            }
+                            if (selectedMinutes !in allChipDurations) {
+                                FilterChip(
+                                    selected = true,
+                                    onClick = { showCustomDuration = true },
+                                    label = { Text("${selectedMinutes}m") }
+                                )
+                            }
+                            InputChip(
+                                selected = false,
+                                onClick = { showCustomDuration = true },
+                                label = { Text("Custom") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
+                                }
+                            )
                         }
 
                         Spacer(Modifier.height(14.dp))
@@ -263,7 +367,7 @@ fun FocusScreen(
                         ) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Start ${selectedMinutes}m $selectedLabel")
+                            Text("Start ${TimeFormat.formatDuration(selectedMinutes * 60_000L)} $selectedLabel")
                         }
                     }
                 }
@@ -424,6 +528,55 @@ fun FocusScreen(
             onConfirm = { newMinutes ->
                 onUpdateDowntime { it.copy(endMinutesOfDay = newMinutes) }
                 editingEndTime = false
+            }
+        )
+    }
+
+    if (showCustomDuration) {
+        CustomDurationDialog(
+            title = "Custom focus duration",
+            subtitle = "Choose any length from 1 minute to 8 hours.",
+            unitLabel = "min",
+            initialValue = selectedMinutes,
+            minValue = 1,
+            maxValue = 480,
+            steps = listOf(-10, 10, 30),
+            allowSavePreset = true,
+            onDismiss = { showCustomDuration = false },
+            onConfirm = { minutes, saveAsPreset ->
+                selectedMinutes = minutes
+                if (saveAsPreset) onAddCustomPreset(minutes)
+                showCustomDuration = false
+            }
+        )
+    }
+
+    if (showCustomLabelDialog) {
+        var labelInput by remember { mutableStateOf(selectedLabel) }
+        AlertDialog(
+            onDismissRequest = { showCustomLabelDialog = false },
+            title = { Text("Custom focus label") },
+            text = {
+                OutlinedTextField(
+                    value = labelInput,
+                    onValueChange = { labelInput = it.take(24) },
+                    singleLine = true,
+                    placeholder = { Text("e.g., Exam Prep") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = labelInput.trim().isNotEmpty(),
+                    onClick = {
+                        selectedLabel = labelInput.trim()
+                        showCustomLabelDialog = false
+                    },
+                    shape = CircleShape
+                ) { Text("Set") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomLabelDialog = false }) { Text("Cancel") }
             }
         )
     }

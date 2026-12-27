@@ -13,9 +13,16 @@ import com.still.launcher.data.InstalledApp
 import com.still.launcher.data.LaunchDecision
 import com.still.launcher.data.LauncherPreferences
 import com.still.launcher.data.LauncherRoute
+import com.still.launcher.data.PomodoroActiveState
+import com.still.launcher.data.PomodoroPhase
+import com.still.launcher.data.PomodoroPreset
+import com.still.launcher.data.PomodoroSessionRecord
+import com.still.launcher.data.PomodoroSubject
+import com.still.launcher.data.PomodoroTopic
 import com.still.launcher.data.ThemeMode
 import com.still.launcher.data.WellbeingSnapshot
 import com.still.launcher.util.BlockPolicyEngine
+import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -75,7 +82,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         refreshAll()
         viewModelScope.launch {
             while (true) {
-                _nowMillis.value = System.currentTimeMillis()
+                val now = System.currentTimeMillis()
+                _nowMillis.value = now
+                checkPomodoroCompletion(now)
                 delay(1_000L)
             }
         }
@@ -280,6 +289,351 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun updateDowntime(transform: (DowntimeSchedule) -> DowntimeSchedule) {
         viewModelScope.launch {
             prefsStore.update { prefs -> prefs.copy(downtime = transform(prefs.downtime)) }
+        }
+    }
+
+    fun addCustomFocusPreset(minutes: Int) = viewModelScope.launch {
+        val clamped = minutes.coerceIn(1, 480)
+        prefsStore.update { prefs ->
+            val next = (prefs.customFocusPresets + clamped).distinct().sorted().takeLast(6)
+            prefs.copy(customFocusPresets = next)
+        }
+    }
+
+    fun removeCustomFocusPreset(minutes: Int) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            prefs.copy(customFocusPresets = prefs.customFocusPresets.filterNot { it == minutes })
+        }
+    }
+
+    // ---- Pomodoro Timer & Subject/Topic management ----
+
+    @Volatile
+    private var completingPhaseEndMillis: Long = -1L
+
+    private fun checkPomodoroCompletion(nowMillis: Long) {
+        val state = preferences.value.pomodoroState
+        if (!state.isRunning || state.isPaused || state.phaseEndEpochMillis <= 0L) return
+        if (nowMillis < state.phaseEndEpochMillis) return
+        if (completingPhaseEndMillis == state.phaseEndEpochMillis) return
+        completingPhaseEndMillis = state.phaseEndEpochMillis
+        advancePomodoroPhase(completed = true, nowMillis = nowMillis)
+    }
+
+    fun selectPomodoroSubject(subjectId: String?, topicId: String? = null) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            val subject = prefs.pomodoroSubjects.find { it.id == subjectId }
+            val topic = subject?.topics?.find { it.id == topicId } ?: subject?.topics?.firstOrNull()
+            prefs.copy(
+                pomodoroState = prefs.pomodoroState.copy(
+                    subjectId = subject?.id,
+                    subjectName = subject?.name ?: "General",
+                    topicId = topic?.id,
+                    topicName = topic?.name ?: "Focus"
+                )
+            )
+        }
+    }
+
+    fun selectPomodoroTopic(subjectId: String?, topicId: String?) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            val subject = prefs.pomodoroSubjects.find { it.id == subjectId }
+            val topic = subject?.topics?.find { it.id == topicId }
+            prefs.copy(
+                pomodoroState = prefs.pomodoroState.copy(
+                    subjectId = subject?.id,
+                    subjectName = subject?.name ?: prefs.pomodoroState.subjectName,
+                    topicId = topic?.id,
+                    topicName = topic?.name ?: "Focus"
+                )
+            )
+        }
+    }
+
+    fun applyPomodoroPreset(preset: PomodoroPreset) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            if (prefs.pomodoroState.hasSessionStarted()) return@update prefs
+            prefs.copy(
+                pomodoroState = prefs.pomodoroState.copy(
+                    presetId = preset.id,
+                    focusMinutes = preset.focusMinutes.coerceIn(1, 180),
+                    shortBreakMinutes = preset.shortBreakMinutes.coerceIn(1, 60),
+                    longBreakMinutes = preset.longBreakMinutes.coerceIn(1, 90),
+                    cyclesBeforeLongBreak = preset.cyclesBeforeLongBreak.coerceIn(1, 12)
+                )
+            )
+        }
+    }
+
+    fun setCustomPomodoroDurations(
+        focusMinutes: Int,
+        shortBreakMinutes: Int,
+        longBreakMinutes: Int,
+        cyclesBeforeLongBreak: Int,
+        saveAsPresetName: String? = null
+    ) = viewModelScope.launch {
+        val f = focusMinutes.coerceIn(1, 180)
+        val sb = shortBreakMinutes.coerceIn(1, 60)
+        val lb = longBreakMinutes.coerceIn(1, 90)
+        val cycles = cyclesBeforeLongBreak.coerceIn(1, 12)
+        prefsStore.update { prefs ->
+            var nextPresets = prefs.pomodoroPresets
+            var nextPresetId = "custom"
+            val trimmedName = saveAsPresetName?.trim()?.takeIf { it.isNotEmpty() }
+            if (trimmedName != null) {
+                val created = PomodoroPreset(
+                    id = "preset_${UUID.randomUUID().toString().take(8)}",
+                    name = trimmedName,
+                    focusMinutes = f,
+                    shortBreakMinutes = sb,
+                    longBreakMinutes = lb,
+                    cyclesBeforeLongBreak = cycles
+                )
+                nextPresets = prefs.pomodoroPresets + created
+                nextPresetId = created.id
+            }
+            prefs.copy(
+                pomodoroPresets = nextPresets,
+                pomodoroState = prefs.pomodoroState.copy(
+                    presetId = nextPresetId,
+                    focusMinutes = f,
+                    shortBreakMinutes = sb,
+                    longBreakMinutes = lb,
+                    cyclesBeforeLongBreak = cycles
+                )
+            )
+        }
+    }
+
+    fun setPomodoroBlockApps(enabled: Boolean) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            prefs.copy(pomodoroState = prefs.pomodoroState.copy(blockAppsDuringFocus = enabled))
+        }
+    }
+
+    fun startPomodoro() = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        completingPhaseEndMillis = -1L
+        prefsStore.update { prefs ->
+            val current = prefs.pomodoroState
+            val durationMillis = if (current.isPaused && current.remainingWhenPausedMillis > 0L) {
+                current.remainingWhenPausedMillis
+            } else {
+                current.currentPhaseDurationMinutes() * 60_000L
+            }
+            val startMillis = if (current.isPaused && current.phaseStartEpochMillis > 0L) {
+                current.phaseStartEpochMillis
+            } else {
+                now
+            }
+            val endMillis = now + durationMillis
+
+            val nextFocusSession = if (current.blockAppsDuringFocus && current.phase == PomodoroPhase.FOCUS) {
+                val allowed = prefs.rules.filterValues { it.allowedInFocus }.keys
+                FocusSession(
+                    label = "${current.subjectName} · ${current.topicName}",
+                    startEpochMillis = startMillis,
+                    endEpochMillis = endMillis,
+                    strictLock = false,
+                    allowedPackages = allowed
+                )
+            } else {
+                prefs.focusSession
+            }
+
+            prefs.copy(
+                focusSession = nextFocusSession,
+                pomodoroState = current.copy(
+                    isRunning = true,
+                    isPaused = false,
+                    phaseStartEpochMillis = startMillis,
+                    phaseEndEpochMillis = endMillis,
+                    remainingWhenPausedMillis = 0L
+                )
+            )
+        }
+    }
+
+    fun pausePomodoro() = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        prefsStore.update { prefs ->
+            val current = prefs.pomodoroState
+            if (!current.isRunning) return@update prefs
+            val remaining = (current.phaseEndEpochMillis - now).coerceAtLeast(1_000L)
+            prefs.copy(
+                pomodoroState = current.copy(
+                    isRunning = false,
+                    isPaused = true,
+                    remainingWhenPausedMillis = remaining
+                )
+            )
+        }
+    }
+
+    fun skipPomodoroPhase() = advancePomodoroPhase(completed = false, nowMillis = System.currentTimeMillis())
+
+    fun completePomodoroRoundEarly() = advancePomodoroPhase(completed = true, nowMillis = System.currentTimeMillis())
+
+    fun resetPomodoro() = viewModelScope.launch {
+        completingPhaseEndMillis = -1L
+        prefsStore.update { prefs ->
+            val current = prefs.pomodoroState
+            val clearFocus = current.blockAppsDuringFocus && current.phase == PomodoroPhase.FOCUS
+            prefs.copy(
+                focusSession = if (clearFocus) FocusSession() else prefs.focusSession,
+                pomodoroState = current.copy(
+                    phase = PomodoroPhase.FOCUS,
+                    isRunning = false,
+                    isPaused = false,
+                    phaseStartEpochMillis = 0L,
+                    phaseEndEpochMillis = 0L,
+                    remainingWhenPausedMillis = 0L,
+                    completedRoundsInCycle = 0
+                )
+            )
+        }
+    }
+
+    private fun advancePomodoroPhase(completed: Boolean, nowMillis: Long) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            val current = prefs.pomodoroState
+            val wasFocus = current.phase == PomodoroPhase.FOCUS
+
+            // Record focus sessions into history if they actually started
+            val nextHistory = if (wasFocus && (current.isRunning || current.isPaused)) {
+                val plannedSec = current.focusMinutes * 60
+                val elapsedSec = if (completed && !current.isPaused && nowMillis >= current.phaseEndEpochMillis) {
+                    plannedSec
+                } else {
+                    val remaining = current.remainingMillis(nowMillis)
+                    ((plannedSec * 1000L - remaining) / 1000L).toInt().coerceIn(0, plannedSec)
+                }
+                if (completed || elapsedSec >= 30) {
+                    val record = PomodoroSessionRecord(
+                        id = UUID.randomUUID().toString(),
+                        subjectId = current.subjectId,
+                        subjectName = current.subjectName.ifBlank { "General" },
+                        topicId = current.topicId,
+                        topicName = current.topicName.ifBlank { "Focus" },
+                        startedAtMillis = current.phaseStartEpochMillis.takeIf { it > 0L } ?: (nowMillis - elapsedSec * 1000L),
+                        endedAtMillis = nowMillis,
+                        plannedMinutes = current.focusMinutes,
+                        actualSeconds = elapsedSec.coerceAtLeast(if (completed) 60 else 0),
+                        completed = completed
+                    )
+                    (prefs.pomodoroHistory + record).takeLast(500)
+                } else {
+                    prefs.pomodoroHistory
+                }
+            } else {
+                prefs.pomodoroHistory
+            }
+
+            val nextPhase: PomodoroPhase
+            val nextRounds: Int
+            if (wasFocus) {
+                val completedInCycle = if (completed) current.completedRoundsInCycle + 1 else current.completedRoundsInCycle
+                if (completed && completedInCycle >= current.cyclesBeforeLongBreak) {
+                    nextPhase = PomodoroPhase.LONG_BREAK
+                    nextRounds = 0
+                } else {
+                    nextPhase = PomodoroPhase.SHORT_BREAK
+                    nextRounds = completedInCycle
+                }
+            } else {
+                nextPhase = PomodoroPhase.FOCUS
+                nextRounds = current.completedRoundsInCycle
+            }
+
+            val clearFocus = current.blockAppsDuringFocus && wasFocus
+            completingPhaseEndMillis = -1L
+
+            prefs.copy(
+                focusSession = if (clearFocus) FocusSession() else prefs.focusSession,
+                pomodoroHistory = nextHistory,
+                pomodoroState = current.copy(
+                    phase = nextPhase,
+                    isRunning = false,
+                    isPaused = false,
+                    completedRoundsInCycle = nextRounds,
+                    phaseStartEpochMillis = 0L,
+                    phaseEndEpochMillis = 0L,
+                    remainingWhenPausedMillis = 0L
+                )
+            )
+        }
+    }
+
+    fun addPomodoroSubject(name: String) = viewModelScope.launch {
+        val trimmed = name.trim().take(32)
+        if (trimmed.isEmpty()) return@launch
+        prefsStore.update { prefs ->
+            val newSubject = PomodoroSubject(
+                id = "subj_${UUID.randomUUID().toString().take(8)}",
+                name = trimmed,
+                topics = emptyList()
+            )
+            prefs.copy(pomodoroSubjects = prefs.pomodoroSubjects + newSubject)
+        }
+    }
+
+    fun deletePomodoroSubject(subjectId: String) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            val remaining = prefs.pomodoroSubjects.filterNot { it.id == subjectId }
+            val current = prefs.pomodoroState
+            val nextState = if (current.subjectId == subjectId) {
+                val fallback = remaining.firstOrNull()
+                val fallbackTopic = fallback?.topics?.firstOrNull()
+                current.copy(
+                    subjectId = fallback?.id,
+                    subjectName = fallback?.name ?: "General",
+                    topicId = fallbackTopic?.id,
+                    topicName = fallbackTopic?.name ?: "Focus"
+                )
+            } else current
+            prefs.copy(pomodoroSubjects = remaining, pomodoroState = nextState)
+        }
+    }
+
+    fun addPomodoroTopic(subjectId: String, name: String) = viewModelScope.launch {
+        val trimmed = name.trim().take(36)
+        if (trimmed.isEmpty()) return@launch
+        prefsStore.update { prefs ->
+            val newTopic = PomodoroTopic(
+                id = "topic_${UUID.randomUUID().toString().take(8)}",
+                name = trimmed
+            )
+            val updatedSubjects = prefs.pomodoroSubjects.map { subject ->
+                if (subject.id == subjectId) {
+                    subject.copy(topics = subject.topics + newTopic)
+                } else {
+                    subject
+                }
+            }
+            prefs.copy(pomodoroSubjects = updatedSubjects)
+        }
+    }
+
+    fun deletePomodoroTopic(subjectId: String, topicId: String) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            val updatedSubjects = prefs.pomodoroSubjects.map { subject ->
+                if (subject.id == subjectId) {
+                    subject.copy(topics = subject.topics.filterNot { it.id == topicId })
+                } else {
+                    subject
+                }
+            }
+            val current = prefs.pomodoroState
+            val nextState = if (current.topicId == topicId) {
+                current.copy(topicId = null, topicName = "Focus")
+            } else current
+            prefs.copy(pomodoroSubjects = updatedSubjects, pomodoroState = nextState)
+        }
+    }
+
+    fun deletePomodoroHistoryRecord(recordId: String) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            prefs.copy(pomodoroHistory = prefs.pomodoroHistory.filterNot { it.id == recordId })
         }
     }
 

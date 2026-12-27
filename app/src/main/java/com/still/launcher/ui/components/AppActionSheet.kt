@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.material3.Button
@@ -28,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import com.still.launcher.data.AppRule
 import com.still.launcher.data.InstalledApp
 import com.still.launcher.util.TimeFormat
@@ -69,6 +72,7 @@ fun AppActionSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showRenameDialog by remember { mutableStateOf(false) }
+    var showCustomLimitDialog by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -172,7 +176,7 @@ fun AppActionSheet(
                         Column {
                             Text("Daily time limit", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = rule.dailyLimitMinutes?.let { "${it}m per day" } ?: "No daily limit",
+                                text = rule.dailyLimitMinutes?.let { "${TimeFormat.formatDuration(it * 60_000L)} per day" } ?: "No daily limit",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -180,6 +184,7 @@ fun AppActionSheet(
                     }
                     Spacer(Modifier.height(10.dp))
                     val presets = listOf<Int?>(null, 5, 10, 15, 30, 45, 60)
+                    val isCustomLimit = rule.dailyLimitMinutes != null && rule.dailyLimitMinutes !in presets
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -191,6 +196,21 @@ fun AppActionSheet(
                                 label = { Text(preset?.let { "${it}m" } ?: "Off") }
                             )
                         }
+                        if (isCustomLimit) {
+                            FilterChip(
+                                selected = true,
+                                onClick = { showCustomLimitDialog = true },
+                                label = { Text("${rule.dailyLimitMinutes}m") }
+                            )
+                        }
+                        InputChip(
+                            selected = false,
+                            onClick = { showCustomLimitDialog = true },
+                            label = { Text("Custom") },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
+                            }
+                        )
                     }
                 }
             }
@@ -241,6 +261,23 @@ fun AppActionSheet(
                 }
             }
         }
+    }
+
+    if (showCustomLimitDialog) {
+        CustomDurationDialog(
+            title = "Custom daily limit",
+            subtitle = "Set a daily budget for ${app.label} (1–720 minutes).",
+            unitLabel = "min",
+            initialValue = rule.dailyLimitMinutes ?: 20,
+            minValue = 1,
+            maxValue = 720,
+            steps = listOf(-5, 5, 15),
+            onDismiss = { showCustomLimitDialog = false },
+            onConfirm = { minutes, _ ->
+                onSetDailyLimit(minutes)
+                showCustomLimitDialog = false
+            }
+        )
     }
 
     if (showRenameDialog) {
