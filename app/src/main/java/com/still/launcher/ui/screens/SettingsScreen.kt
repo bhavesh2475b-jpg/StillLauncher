@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -92,6 +93,7 @@ fun SettingsScreen(
     onSetRequireHoldForVault: (Boolean) -> Unit,
     onOpenVault: () -> Unit,
     onOpenPomodoro: () -> Unit,
+    onOpenScheduler: () -> Unit,
     onOpenDefaultHome: () -> Unit,
     onOpenUsageAccess: () -> Unit,
     onOpenAccessibility: () -> Unit,
@@ -111,6 +113,7 @@ fun SettingsScreen(
 
     val showVault = matches("hidden", "vault", "hide", "distraction", "secret", "apps", "pin")
     val showPomodoro = matches("pomodoro", "study", "subject", "topic", "stats", "timer", "focus")
+    val showScheduler = matches("schedule", "scheduler", "routine", "timetable", "focus block", "calendar", "daily", "plan", "focus")
     val showTheme = matches("theme", "dark", "light", "amoled", "black", "palette", "color", "wallpaper", "sage", "clay", "slate", "monochrome", "e-ink", "appearance", "expressive")
     val showClockStyle = matches("clock", "style", "minimal", "stacked", "pebble", "analog", "editorial", "serif", "tiles", "words", "home", "appearance")
     val showDrawerIcons = matches("icons", "drawer", "grayscale", "text", "appearance", "apps")
@@ -131,7 +134,7 @@ fun SettingsScreen(
     val showMediaAccess = matches("media", "music", "notification", "listener", "access", "permission", "android", "setup", "widget")
     val showSetupHeader = showDefaultHome || showUsageAccess || showFocusGuard || showMediaAccess
 
-    val anyVisible = showVault || showPomodoro || showAppearanceHeader || showFrictionHeader || showSetupHeader
+    val anyVisible = showVault || showPomodoro || showScheduler || showAppearanceHeader || showFrictionHeader || showSetupHeader
 
     val hiddenCount = remember(preferences.rules) {
         preferences.rules.values.count { it.isHidden }
@@ -264,6 +267,35 @@ fun SettingsScreen(
                                 text = "${preferences.pomodoroSubjects.size} subjects · ${preferences.pomodoroHistory.count { it.completed }} rounds completed",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                    }
+                }
+            }
+        }
+
+        if (showScheduler) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    onClick = onOpenScheduler,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Daily Focus Scheduler", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "${preferences.scheduledFocusBlocks.count { it.enabled }} active scheduled blocks",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
                             )
                         }
                         Icon(Icons.Rounded.ChevronRight, contentDescription = null)

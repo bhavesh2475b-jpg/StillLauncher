@@ -65,6 +65,30 @@ data class DowntimeSchedule(
 )
 
 @Serializable
+data class FocusBlockSchedule(
+    val id: String,
+    val title: String,
+    val enabled: Boolean = true,
+    val startMinutesOfDay: Int = 9 * 60,   // 09:00
+    val endMinutesOfDay: Int = 11 * 60,    // 11:00
+    /** ISO day-of-week values: 1 (Mon) .. 7 (Sun) */
+    val activeDays: Set<Int> = setOf(1, 2, 3, 4, 5),
+    val strictLock: Boolean = false,
+    val dimToMonochrome: Boolean = false,
+    /** If empty, falls back to global allowedInFocus apps + system essentials. */
+    val customAllowedPackages: Set<String> = emptySet(),
+    val linkedSubjectName: String? = null,
+    val linkedTopicName: String? = null,
+    /** Optional epochDay when user chose to skip this block just for today. */
+    val skippedDateEpochDay: Long? = null
+) {
+    fun durationMinutes(): Int {
+        val diff = endMinutesOfDay - startMinutesOfDay
+        return if (diff > 0) diff else (1440 + diff).coerceAtLeast(0)
+    }
+}
+
+@Serializable
 enum class PomodoroPhase(val label: String) {
     FOCUS("Focus"),
     SHORT_BREAK("Short Break"),
@@ -157,6 +181,7 @@ data class LauncherPreferences(
     val requireHoldForVault: Boolean = true,
     val onboardingDismissed: Boolean = false,
     val focusSession: FocusSession = FocusSession(),
+    val scheduledFocusBlocks: List<FocusBlockSchedule> = emptyList(),
     val downtime: DowntimeSchedule = DowntimeSchedule(),
     val rules: Map<String, AppRule> = emptyMap(),
     /** Temporary intention grants: packageName -> epochMillis when grant expires */
@@ -278,6 +303,7 @@ enum class BlockReason(val title: String) {
     ALWAYS_BLOCKED("App paused"),
     DAILY_LIMIT("Daily limit reached"),
     FOCUS_SESSION("Focus session active"),
+    SCHEDULED_FOCUS("Scheduled focus"),
     DOWNTIME("Downtime active")
 }
 
@@ -286,6 +312,7 @@ sealed interface LauncherRoute {
     data object Drawer : LauncherRoute
     data object Wellbeing : LauncherRoute
     data object Focus : LauncherRoute
+    data object Scheduler : LauncherRoute
     data object Pomodoro : LauncherRoute
     data object Settings : LauncherRoute
     data object Vault : LauncherRoute

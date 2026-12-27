@@ -32,11 +32,13 @@ import com.still.launcher.ui.screens.FocusScreen
 import com.still.launcher.ui.screens.HomeScreen
 import com.still.launcher.ui.screens.MindfulPauseOverlay
 import com.still.launcher.ui.screens.PomodoroScreen
+import com.still.launcher.ui.screens.SchedulerScreen
 import com.still.launcher.ui.screens.SettingsScreen
 import com.still.launcher.ui.screens.VaultScreen
 import com.still.launcher.ui.screens.WellbeingScreen
 import com.still.launcher.ui.theme.StillTheme
 import com.still.launcher.util.BlockPolicyEngine
+import com.still.launcher.util.FocusScheduleEngine
 
 class MainActivity : ComponentActivity() {
 
@@ -76,14 +78,17 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
     val selectedApp by viewModel.selectedAppForOptions.collectAsStateWithLifecycle()
     val nowMillis by viewModel.nowMillis.collectAsStateWithLifecycle()
 
-    val nightCalmActive = preferences.downtime.dimToMonochrome &&
-        BlockPolicyEngine.isDowntimeActive(preferences.downtime, nowMillis)
+    val activeScheduled = FocusScheduleEngine.activeBlockAt(preferences.scheduledFocusBlocks, nowMillis)
+    val nightCalmActive = (preferences.downtime.dimToMonochrome &&
+        BlockPolicyEngine.isDowntimeActive(preferences.downtime, nowMillis)) ||
+        (activeScheduled?.block?.dimToMonochrome == true)
 
     // Handle back button intentionally: always return home instead of exiting a launcher
     BackHandler(enabled = pendingDecision != null || route != LauncherRoute.Home) {
         when {
             pendingDecision != null -> viewModel.dismissDecision()
             route == LauncherRoute.Vault -> viewModel.navigate(LauncherRoute.Settings)
+            route == LauncherRoute.Scheduler -> viewModel.navigate(LauncherRoute.Focus)
             else -> viewModel.goHome()
         }
     }
@@ -126,6 +131,7 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
                             onOpenDrawer = { viewModel.navigate(LauncherRoute.Drawer) },
                             onOpenWellbeing = { viewModel.navigate(LauncherRoute.Wellbeing) },
                             onOpenFocus = { viewModel.navigate(LauncherRoute.Focus) },
+                            onOpenScheduler = { viewModel.navigate(LauncherRoute.Scheduler) },
                             onOpenPomodoro = { viewModel.navigate(LauncherRoute.Pomodoro) },
                             onOpenSettings = { viewModel.navigate(LauncherRoute.Settings) },
                             onOpenClock = viewModel::openClock,
@@ -176,7 +182,26 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
                             onAddCustomPreset = viewModel::addCustomFocusPreset,
                             onRemoveCustomPreset = viewModel::removeCustomFocusPreset,
                             onOpenPomodoro = { viewModel.navigate(LauncherRoute.Pomodoro) },
+                            onOpenScheduler = { viewModel.navigate(LauncherRoute.Scheduler) },
                             onBack = viewModel::goHome
+                        )
+
+                        LauncherRoute.Scheduler -> SchedulerScreen(
+                            nowMillis = nowMillis,
+                            preferences = preferences,
+                            installedApps = installedApps,
+                            onSaveBlock = viewModel::saveFocusBlock,
+                            onToggleBlock = viewModel::toggleFocusBlockEnabled,
+                            onSkipToday = viewModel::skipFocusBlockToday,
+                            onResumeToday = viewModel::resumeSkippedFocusBlock,
+                            onDuplicateBlock = viewModel::duplicateFocusBlock,
+                            onDeleteBlock = viewModel::deleteFocusBlock,
+                            onStartLinkedPomodoro = { subjectName ->
+                                val match = preferences.pomodoroSubjects.find { it.name == subjectName }
+                                if (match != null) viewModel.selectPomodoroSubject(match.id)
+                                viewModel.navigate(LauncherRoute.Pomodoro)
+                            },
+                            onBack = { viewModel.navigate(LauncherRoute.Focus) }
                         )
 
                         LauncherRoute.Pomodoro -> PomodoroScreen(
@@ -218,6 +243,7 @@ private fun StillLauncherRoot(viewModel: LauncherViewModel) {
                             onSetRequireHoldForVault = viewModel::setRequireHoldForVault,
                             onOpenVault = { viewModel.navigate(LauncherRoute.Vault) },
                             onOpenPomodoro = { viewModel.navigate(LauncherRoute.Pomodoro) },
+                            onOpenScheduler = { viewModel.navigate(LauncherRoute.Scheduler) },
                             onOpenDefaultHome = viewModel::openDefaultHomeSettings,
                             onOpenUsageAccess = viewModel::openUsageAccessSettings,
                             onOpenAccessibility = viewModel::openAccessibilitySettings,

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Message
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -87,6 +88,7 @@ fun HomeScreen(
     onOpenDrawer: () -> Unit,
     onOpenWellbeing: () -> Unit,
     onOpenFocus: () -> Unit,
+    onOpenScheduler: () -> Unit,
     onOpenPomodoro: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenClock: () -> Unit,
@@ -116,6 +118,9 @@ fun HomeScreen(
 
     val focusActive = preferences.focusSession.isActive(nowMillis)
     val pomoActive = preferences.pomodoroState.hasSessionStarted()
+    val activeScheduled = remember(preferences.scheduledFocusBlocks, nowMillis / 60_000L) {
+        com.still.launcher.util.FocusScheduleEngine.activeBlockAt(preferences.scheduledFocusBlocks, nowMillis)
+    }
     val downtimeActive = BlockPolicyEngine.isDowntimeActive(preferences.downtime, nowMillis)
 
     val pinnedApps = remember(installedApps, preferences.rules) {
@@ -315,6 +320,45 @@ fun HomeScreen(
                                 text = "${TimeFormat.formatCountdown(preferences.focusSession.remainingMillis(nowMillis))} left",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            )
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            } else if (activeScheduled != null) {
+                val b = activeScheduled.block
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    onClick = onOpenScheduler,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ExpressiveShapeBadge(
+                            shape = MaterialShapes.Sunny.toShape(),
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            size = 48.dp
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarMonth,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(b.title, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "Scheduled until ${TimeFormat.formatMinutesOfDay(b.endMinutesOfDay, preferences.use24HourClock)} · ${TimeFormat.formatDuration(activeScheduled.remainingMillis)} left",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                             )
                         }
                         Icon(Icons.Rounded.ChevronRight, contentDescription = null)

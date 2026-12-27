@@ -106,6 +106,32 @@ object BlockPolicyEngine {
             }
         }
 
+        // 2b. Scheduled Daily Focus Block
+        val activeScheduled = FocusScheduleEngine.activeBlockAt(
+            blocks = preferences.scheduledFocusBlocks,
+            nowMillis = nowMillis,
+            zoneId = zoneId
+        )
+        if (activeScheduled != null) {
+            val block = activeScheduled.block
+            val usesCustomList = block.customAllowedPackages.isNotEmpty()
+            val allowed = isSystemEssential || if (usesCustomList) {
+                packageName in block.customAllowedPackages
+            } else {
+                rule?.allowedInFocus == true
+            }
+            if (!allowed && (!hasActiveGrant || block.strictLock)) {
+                return LaunchDecision.Block(
+                    packageName = packageName,
+                    displayName = displayName,
+                    reason = BlockReason.SCHEDULED_FOCUS,
+                    detail = "${block.title} runs until ${TimeFormat.formatMinutesOfDay(block.endMinutesOfDay, preferences.use24HourClock)} (${TimeFormat.formatDuration(activeScheduled.remainingMillis)} left).",
+                    allowOverride = !block.strictLock && !preferences.strictMode,
+                    unlockAtMillis = activeScheduled.endEpochMillis
+                )
+            }
+        }
+
         // 3. Scheduled Downtime
         if (isDowntimeActive(preferences.downtime, nowMillis, zoneId)) {
             val allowedDuringDowntime = isSystemEssential || rule?.allowedInFocus == true

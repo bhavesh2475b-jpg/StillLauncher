@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
@@ -84,11 +85,18 @@ fun FocusScreen(
     onAddCustomPreset: (Int) -> Unit,
     onRemoveCustomPreset: (Int) -> Unit,
     onOpenPomodoro: () -> Unit,
+    onOpenScheduler: () -> Unit,
     onBack: () -> Unit
 ) {
     val focus = preferences.focusSession
     val focusActive = focus.isActive(nowMillis)
     val downtimeActive = BlockPolicyEngine.isDowntimeActive(preferences.downtime, nowMillis)
+    val activeScheduled = remember(preferences.scheduledFocusBlocks, nowMillis / 60_000L) {
+        com.still.launcher.util.FocusScheduleEngine.activeBlockAt(preferences.scheduledFocusBlocks, nowMillis)
+    }
+    val nextScheduled = remember(preferences.scheduledFocusBlocks, nowMillis / 60_000L) {
+        com.still.launcher.util.FocusScheduleEngine.nextUpcomingBlock(preferences.scheduledFocusBlocks, nowMillis)
+    }
 
     var selectedMinutes by remember { mutableIntStateOf(25) }
     var selectedLabel by remember { mutableStateOf("Deep Work") }
@@ -124,6 +132,49 @@ fun FocusScreen(
                 backIcon = Icons.AutoMirrored.Rounded.ArrowBack,
                 onBack = onBack
             )
+        }
+
+        // Daily Focus Block Scheduler entry card
+        item {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = if (activeScheduled != null) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.tertiaryContainer
+                },
+                contentColor = if (activeScheduled != null) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                },
+                onClick = onOpenScheduler,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CalendarMonth,
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp)
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Daily Focus Scheduler", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = when {
+                                activeScheduled != null -> "Active: ${activeScheduled.block.title} · ${TimeFormat.formatDuration(activeScheduled.remainingMillis)} left"
+                                nextScheduled != null -> "Next: ${nextScheduled.block.title} at ${TimeFormat.formatMinutesOfDay(nextScheduled.block.startMinutesOfDay, preferences.use24HourClock)}"
+                                else -> "Plan automatic focus blocks throughout the day"
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                }
+            }
         }
 
         // Pomodoro Timer entry card

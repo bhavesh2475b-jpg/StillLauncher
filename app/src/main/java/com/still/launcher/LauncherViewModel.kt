@@ -8,6 +8,7 @@ import com.still.launcher.data.AppRule
 import com.still.launcher.data.ClockStyle
 import com.still.launcher.data.ColorPalette
 import com.still.launcher.data.DowntimeSchedule
+import com.still.launcher.data.FocusBlockSchedule
 import com.still.launcher.data.FocusSession
 import com.still.launcher.data.InstalledApp
 import com.still.launcher.data.LaunchDecision
@@ -310,6 +311,96 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun removeCustomFocusPreset(minutes: Int) = viewModelScope.launch {
         prefsStore.update { prefs ->
             prefs.copy(customFocusPresets = prefs.customFocusPresets.filterNot { it == minutes })
+        }
+    }
+
+    // ---- Scheduled Daily Focus Blocks ----
+
+    fun saveFocusBlock(block: FocusBlockSchedule) = viewModelScope.launch {
+        val cleaned = block.copy(
+            id = block.id.ifBlank { "sched_${UUID.randomUUID().toString().take(8)}" },
+            title = block.title.trim().ifEmpty { "Focus Block" }.take(32),
+            activeDays = block.activeDays.ifEmpty { setOf(1, 2, 3, 4, 5) }
+        )
+        prefsStore.update { prefs ->
+            val exists = prefs.scheduledFocusBlocks.any { it.id == cleaned.id }
+            val next = if (exists) {
+                prefs.scheduledFocusBlocks.map { if (it.id == cleaned.id) cleaned else it }
+            } else {
+                prefs.scheduledFocusBlocks + cleaned
+            }.sortedBy { it.startMinutesOfDay }
+            prefs.copy(scheduledFocusBlocks = next)
+        }
+    }
+
+    fun toggleFocusBlockEnabled(blockId: String, enabled: Boolean) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            val next = prefs.scheduledFocusBlocks.map { block ->
+                if (block.id == blockId) {
+                    if (block.strictLock && !enabled &&
+                        com.still.launcher.util.FocusScheduleEngine.isBlockActiveAt(block, System.currentTimeMillis())
+                    ) {
+                        block
+                    } else {
+                        block.copy(enabled = enabled, skippedDateEpochDay = null)
+                    }
+                } else block
+            }
+            prefs.copy(scheduledFocusBlocks = next)
+        }
+    }
+
+    fun skipFocusBlockToday(blockId: String) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        val zone = java.time.ZoneId.systemDefault()
+        val local = java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), zone)
+        val todayEpoch = local.toLocalDate().toEpochDay()
+        prefsStore.update { prefs ->
+            val next = prefs.scheduledFocusBlocks.map { block ->
+                if (block.id == blockId && !block.strictLock) {
+                    val minutesNow = local.hour * 60 + local.minute
+                    val skipEpoch = if (block.startMinutesOfDay > block.endMinutesOfDay && minutesNow < block.endMinutesOfDay) {
+                        todayEpoch - 1
+                    } else {
+                        todayEpoch
+                    }
+                    block.copy(skippedDateEpochDay = skipEpoch)
+                } else block
+            }
+            prefs.copy(scheduledFocusBlocks = next)
+        }
+    }
+
+    fun resumeSkippedFocusBlock(blockId: String) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            val next = prefs.scheduledFocusBlocks.map { block ->
+                if (block.id == blockId) block.copy(skippedDateEpochDay = null) else block
+            }
+            prefs.copy(scheduledFocusBlocks = next)
+        }
+    }
+
+    fun duplicateFocusBlock(blockId: String) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            val source = prefs.scheduledFocusBlocks.find { it.id == blockId } ?: return@update prefs
+            val copy = source.copy(
+                id = "sched_${UUID.randomUUID().toString().take(8)}",
+                title = "${source.title.take(26)} (copy)",
+                skippedDateEpochDay = null
+            )
+            prefs.copy(scheduledFocusBlocks = (prefs.scheduledFocusBlocks + copy).sortedBy { it.startMinutesOfDay })
+        }
+    }
+
+    fun deleteFocusBlock(blockId: String) = viewModelScope.launch {
+        prefsStore.update { prefs ->
+            val target = prefs.scheduledFocusBlocks.find { it.id == blockId } ?: return@update prefs
+            if (target.strictLock &&
+                com.still.launcher.util.FocusScheduleEngine.isBlockActiveAt(target, System.currentTimeMillis())
+            ) {
+                return@update prefs
+            }
+            prefs.copy(scheduledFocusBlocks = prefs.scheduledFocusBlocks.filterNot { it.id == blockId })
         }
     }
 

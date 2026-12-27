@@ -61,6 +61,7 @@ class AppBlockerService : AccessibilityService() {
         val needsCheck = rule?.isBlocked == true ||
             (rule?.dailyLimitMinutes ?: 0) > 0 ||
             prefs.focusSession.isActive(now) ||
+            com.still.launcher.util.FocusScheduleEngine.activeBlockAt(prefs.scheduledFocusBlocks, now) != null ||
             BlockPolicyEngine.isDowntimeActive(prefs.downtime, now)
 
         if (!needsCheck) return
