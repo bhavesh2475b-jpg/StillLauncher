@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Organic calm stone / pebble ring -->
+    <path
+        android:fillColor="#27402F"
+        android:pathData="M54,30 C68,30 78,40 78,54 C78,68 68,78 54,78 C40,78 30,68 30,54 C30,40 40,30 54,30 Z" />
+    <path
+        android:fillColor="#DCE6DA"
+        android:pathData="M54,41 C61.2,41 67,46.8 67,54 C67,61.2 61.2,67 54,67 C46.8,67 41,61.2 41,54 C41,46.8 46.8,41 54,41 Z" />
+    <path
+        android:fillColor="#27402F"
+        android:pathData="M54,49.5 C56.5,49.5 58.5,51.5 58.5,54 C58.5,56.5 56.5,58.5 54,58.5 C51.5,58.5 49.5,56.5 49.5,54 C49.5,51.5 51.5,49.5 54,49.5 Z" />
+</vector>

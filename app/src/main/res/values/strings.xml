@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Still</string>
+    <string name="accessibility_service_label">Still Focus Guard</string>
+    <string name="accessibility_service_description">Monitors only the currently opened app package name to enforce your Still block rules, daily limits, and active Focus Sessions — even when an app is launched from notifications or recents. No screen content is ever read or stored.</string>
+</resources>

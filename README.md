@@ -1,0 +1,38 @@
+# Still — Material 3 Expressive Dumb Launcher for Android
+
+**Still** is a calm, intentional Android home launcher built with **Kotlin**, **Jetpack Compose**, and **Material 3 Expressive** (`MaterialExpressiveTheme`, `MotionScheme.expressive()`, `MaterialShapes`, and wavy progress indicators).
+
+## What It Includes
+
+- **Intentional Home Screen** — Expressive clock with **6 switchable styles** (*Minimal*, *Stacked*, *Pebble Analog*, *Editorial Serif*, *Tiles*, and *Words* — long-press the clock or pick from a live preview grid in Settings), date, daily screen time wavy progress bar, up to 6 text-first pinned essential apps, swipe-up app drawer gesture, and a bottom floating pill dock (Phone, Messages, Camera, Focus, All Apps).
+- **Anti-Distraction App Drawer** — Alphabetical text-first list (with optional subtle monochrome icons), expressive pill search bar, filter chips (*All*, *Essentials*, *Pinned*, *Limited*, *Blocked*), and long-press controls on every app.
+- **Hide Distraction Apps (Vault)** — Hidden apps disappear completely from the Home screen and App Drawer. Access them under **Settings → Hidden Apps Vault**, guarded by either a **4-digit PIN** or a **3.5-second hold-to-unlock** gesture.
+- **Mindful Launch Pause ("Pause & Breathe")** — Optional breathing countdown overlay with an animated `MaterialShapes.Cookie9Sided` shape, today's open count & usage, and an **Intention Timer** (2 / 5 / 10 min) before entering distracting apps.
+- **App Blocking & Daily Time Limits** — Block apps outright, set per-app daily budgets (5–60m), rename distracting apps to calmer aliases, and toggle **Strict Mode** to remove the hold-to-override escape hatch.
+- **Focus Sessions & Bedtime Downtime** — Start timed Focus Sessions with a circular wavy countdown and optional **Strict Lock**, or schedule overnight Bedtime Downtime with automatic **Night Calm Monochrome** dimming.
+- **Real Screen Time Tracking** — Uses Android `UsageStatsManager` (`UsageEvents`) on-device for daily totals, open counts, per-app breakdowns, and a 7-day rolling pill bar chart.
+- **Optional Focus Guard (`AccessibilityService`)** — Watches *only* the foreground package name (`canRetrieveWindowContent="false"`) so blocked apps, daily limits, Focus Sessions, and Downtime stay enforced even if opened from notifications or recents.
+- **Material 3 Expressive Themes** — Dynamic wallpaper color (Android 12+), **Sage**, **Clay**, **Slate**, **E-Ink Monochrome**, plus **Light / Dark / System / AMOLED Pure Black**.
+
+## Build & Install
+
+```bash
+gradle testDebugUnitTest assembleDebug
+```
+
+Install the debug APK onto a connected Android device or emulator:
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Then set **Still** as your default Home app, and optionally grant **Usage Access** (for screen time & daily limits) and **Focus Guard** (for global blocking across notifications & recents) from **Settings → Android setup**.
+
+## Project Layout
+
+- `app/src/main/java/com/still/launcher/ui/theme/` — `MaterialExpressiveTheme`, `MotionScheme.expressive()`, palettes, AMOLED variant, and typography.
+- `app/src/main/java/com/still/launcher/data/` — `Models.kt`, `PreferencesStore.kt` (DataStore), `AppRepository.kt`, `UsageStatsRepository.kt`.
+- `app/src/main/java/com/still/launcher/util/` — Pure deterministic `BlockPolicyEngine.kt` and `TimeFormat.kt`.
+- `app/src/main/java/com/still/launcher/service/` — Privacy-first `AppBlockerService.kt`.
+- `app/src/main/java/com/still/launcher/ui/components/` — Reusable expressive shapes, wavy bar, floating dock, hold-to-confirm button, and `AppActionSheet`.
+- `app/src/main/java/com/still/launcher/ui/screens/` — Home, App Drawer, Wellbeing, Focus & Downtime, Mindful Pause / Block overlays, Hidden Apps Vault, and Settings.
