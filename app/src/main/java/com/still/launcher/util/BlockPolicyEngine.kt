@@ -15,7 +15,7 @@ import java.time.ZoneId
  */
 object BlockPolicyEngine {
 
-    /** Essential package keywords that remain reachable during Focus/Downtime by default. */
+    /** Essential package keywords/prefixes that remain reachable during Focus/Downtime/Schedules. */
     private val alwaysSafePrefixes = listOf(
         "com.android.settings",
         "com.android.phone",
@@ -24,11 +24,27 @@ object BlockPolicyEngine {
         "com.android.emergency",
         "com.google.android.emergency",
         "com.android.server.telecom",
-        "com.android.systemui"
+        "com.android.systemui",
+        // System & OEM home launchers (Pixel Launcher, AOSP Launcher3, Samsung, OnePlus, etc.)
+        "com.google.android.apps.nexuslauncher",
+        "com.android.launcher",
+        "com.sec.android.app.launcher",
+        "com.oneplus.launcher",
+        "com.miui.home",
+        "com.oppo.launcher",
+        "com.nothing.launcher",
+        "com.motorola.launcher3",
+        "com.huawei.android.launcher",
+        "com.android.quickstep"
     )
 
-    fun isAlwaysSafePackage(packageName: String, ownPackageName: String): Boolean {
+    fun isAlwaysSafePackage(
+        packageName: String,
+        ownPackageName: String,
+        extraSafePackages: Set<String> = emptySet()
+    ): Boolean {
         if (packageName == ownPackageName) return true
+        if (packageName in extraSafePackages) return true
         return alwaysSafePrefixes.any { packageName.startsWith(it) }
     }
 
@@ -69,9 +85,10 @@ object BlockPolicyEngine {
         nowMillis: Long,
         ownPackageName: String,
         isSystemEssential: Boolean = false,
+        extraSafePackages: Set<String> = emptySet(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): LaunchDecision {
-        if (isAlwaysSafePackage(packageName, ownPackageName)) return LaunchDecision.Allow
+        if (isAlwaysSafePackage(packageName, ownPackageName, extraSafePackages)) return LaunchDecision.Allow
 
         val rule: AppRule? = preferences.rules[packageName]
         val grantUntil = preferences.temporaryGrants[packageName] ?: 0L

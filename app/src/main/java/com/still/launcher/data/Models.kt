@@ -176,6 +176,7 @@ data class LauncherPreferences(
     val showIconsInDrawer: Boolean = false,
     val showScreenTimeOnHome: Boolean = true,
     val showMusicWidgetOnHome: Boolean = true,
+    val onlyShowMusicWidgetWhenPlaying: Boolean = false,
     val strictMode: Boolean = false,
     val vaultPin: String? = null,
     val requireHoldForVault: Boolean = true,

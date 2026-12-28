@@ -158,7 +158,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             opensToday = usage?.openCount ?: 0,
             nowMillis = now,
             ownPackageName = app.packageName,
-            isSystemEssential = appInfo.isSystemEssential
+            isSystemEssential = appInfo.isSystemEssential,
+            extraSafePackages = appRepo.getInstalledHomeLauncherPackages()
         )
 
         when (decision) {
@@ -771,6 +772,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setShowMusicWidgetOnHome(show: Boolean) = viewModelScope.launch {
         prefsStore.update { it.copy(showMusicWidgetOnHome = show) }
+    }
+
+    fun setOnlyShowMusicWidgetWhenPlaying(onlyWhenPlaying: Boolean) = viewModelScope.launch {
+        prefsStore.update { it.copy(onlyShowMusicWidgetWhenPlaying = onlyWhenPlaying) }
     }
 
     fun mediaPlayPause() = mediaRepo.playPause()

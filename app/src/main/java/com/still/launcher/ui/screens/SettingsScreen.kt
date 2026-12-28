@@ -88,6 +88,7 @@ fun SettingsScreen(
     onSetShowIconsInDrawer: (Boolean) -> Unit,
     onSetShowScreenTimeOnHome: (Boolean) -> Unit,
     onSetShowMusicWidgetOnHome: (Boolean) -> Unit,
+    onSetOnlyShowMusicWidgetWhenPlaying: (Boolean) -> Unit,
     onSetStrictMode: (Boolean) -> Unit,
     onSetVaultPin: (String?) -> Unit,
     onSetRequireHoldForVault: (Boolean) -> Unit,
@@ -118,7 +119,7 @@ fun SettingsScreen(
     val showClockStyle = matches("clock", "style", "minimal", "stacked", "pebble", "analog", "editorial", "serif", "tiles", "words", "home", "appearance")
     val showDrawerIcons = matches("icons", "drawer", "grayscale", "text", "appearance", "apps")
     val showScreenTimeCard = matches("screen time", "home", "card", "budget", "bar", "wavy", "widget", "appearance")
-    val showMusicWidget = matches("music", "media", "player", "widget", "now playing", "spotify", "song", "home", "controls", "appearance")
+    val showMusicWidget = matches("music", "media", "player", "widget", "now playing", "playing", "idle", "auto", "hide", "spotify", "song", "home", "controls", "appearance")
     val show24Hour = matches("24-hour", "clock", "time", "format", "am", "pm", "downtime")
     val showAppearanceHeader = showTheme || showClockStyle || showDrawerIcons || showScreenTimeCard || showMusicWidget || show24Hour
 
@@ -418,6 +419,16 @@ fun SettingsScreen(
                     checked = preferences.showMusicWidgetOnHome,
                     onCheckedChange = onSetShowMusicWidgetOnHome
                 )
+            }
+            if (preferences.showMusicWidgetOnHome) {
+                item {
+                    SettingToggleCard(
+                        title = "Only show music widget when playing",
+                        subtitle = "Hide automatically when nothing is actively playing",
+                        checked = preferences.onlyShowMusicWidgetWhenPlaying,
+                        onCheckedChange = onSetOnlyShowMusicWidgetWhenPlaying
+                    )
+                }
             }
         }
 

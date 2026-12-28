@@ -28,8 +28,16 @@ class BlockPolicyEngineTest {
     fun alwaysSafePackagesBypassBlocks() {
         val prefs = LauncherPreferences(
             strictMode = true,
+            focusSession = FocusSession(
+                label = "Strict Focus",
+                startEpochMillis = epoch(2026, 12, 27, 13, 0),
+                endEpochMillis = epoch(2026, 12, 27, 16, 0),
+                strictLock = true
+            ),
             rules = mapOf(
                 "com.android.dialer" to AppRule("com.android.dialer", isBlocked = true),
+                "com.google.android.apps.nexuslauncher" to AppRule("com.google.android.apps.nexuslauncher", isBlocked = true),
+                "com.sec.android.app.launcher" to AppRule("com.sec.android.app.launcher", isBlocked = true),
                 ownPkg to AppRule(ownPkg, isBlocked = true)
             )
         )
@@ -37,6 +45,28 @@ class BlockPolicyEngineTest {
         assertEquals(
             LaunchDecision.Allow,
             BlockPolicyEngine.evaluate("com.android.dialer", "Phone", prefs, 999_999, 10, now, ownPkg, zoneId = utc)
+        )
+        assertEquals(
+            LaunchDecision.Allow,
+            BlockPolicyEngine.evaluate("com.google.android.apps.nexuslauncher", "Pixel Launcher", prefs, 0, 0, now, ownPkg, zoneId = utc)
+        )
+        assertEquals(
+            LaunchDecision.Allow,
+            BlockPolicyEngine.evaluate("com.sec.android.app.launcher", "One UI Home", prefs, 0, 0, now, ownPkg, zoneId = utc)
+        )
+        assertEquals(
+            LaunchDecision.Allow,
+            BlockPolicyEngine.evaluate(
+                "ch.deletescape.lawnchair",
+                "Lawnchair",
+                prefs,
+                0,
+                0,
+                now,
+                ownPkg,
+                extraSafePackages = setOf("ch.deletescape.lawnchair"),
+                zoneId = utc
+            )
         )
         assertEquals(
             LaunchDecision.Allow,

@@ -63,6 +63,19 @@ class AppRepository(private val context: Context) {
             category == ApplicationInfo.CATEGORY_PRODUCTIVITY
     }
 
+    fun getInstalledHomeLauncherPackages(): Set<String> = runCatching {
+        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+        }
+        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(homeIntent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(homeIntent, 0)
+        }
+        resolved.mapNotNull { it.activityInfo?.packageName }.toSet()
+    }.getOrDefault(emptySet())
+
     fun getAppLabel(packageName: String): String = runCatching {
         val info = pm.getApplicationInfo(packageName, 0)
         pm.getApplicationLabel(info).toString()

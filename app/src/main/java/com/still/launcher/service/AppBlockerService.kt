@@ -27,12 +27,16 @@ class AppBlockerService : AccessibilityService() {
     @Volatile
     private var latestPreferences: LauncherPreferences = LauncherPreferences()
 
+    @Volatile
+    private var homeLauncherPackages: Set<String> = emptySet()
+
     private var lastInterceptedPackage: String? = null
     private var lastInterceptEpoch: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
         val app = application as? StillApplication ?: return
+        homeLauncherPackages = app.appRepository.getInstalledHomeLauncherPackages()
         scope.launch {
             app.preferencesStore.preferencesFlow.collectLatest { prefs ->
                 latestPreferences = prefs
@@ -45,7 +49,8 @@ class AppBlockerService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
 
         val ownPkg = packageName
-        if (pkg == ownPkg || BlockPolicyEngine.isAlwaysSafePackage(pkg, ownPkg)) {
+        val safeLaunchers = homeLauncherPackages
+        if (pkg == ownPkg || BlockPolicyEngine.isAlwaysSafePackage(pkg, ownPkg, safeLaunchers)) {
             if (pkg != ownPkg) {
                 lastInterceptedPackage = null
             }
@@ -76,7 +81,8 @@ class AppBlockerService : AccessibilityService() {
             usedTodayMillis = usage.totalTimeMillis,
             opensToday = usage.openCount,
             nowMillis = now,
-            ownPackageName = ownPkg
+            ownPackageName = ownPkg,
+            extraSafePackages = safeLaunchers
         )
 
         if (decision is LaunchDecision.Block) {

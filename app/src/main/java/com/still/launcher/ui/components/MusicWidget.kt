@@ -361,8 +361,10 @@ fun ExpressiveMusicWidget(
 @Composable
 fun HomeWidgetsSheet(
     showMusicWidget: Boolean,
+    onlyShowMusicWhenPlaying: Boolean,
     showScreenTimeCard: Boolean,
     onToggleMusicWidget: (Boolean) -> Unit,
+    onToggleOnlyShowMusicWhenPlaying: (Boolean) -> Unit,
     onToggleScreenTimeCard: (Boolean) -> Unit,
     onOpenClockStyles: () -> Unit,
     onDismiss: () -> Unit
@@ -411,6 +413,34 @@ fun HomeWidgetsSheet(
                         )
                     }
                     Switch(checked = showMusicWidget, onCheckedChange = onToggleMusicWidget)
+                }
+            }
+
+            if (showMusicWidget) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    onClick = { onToggleOnlyShowMusicWhenPlaying(!onlyShowMusicWhenPlaying) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Spacer(Modifier.width(36.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Only show when playing", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Hide automatically when nothing is playing",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = onlyShowMusicWhenPlaying,
+                            onCheckedChange = onToggleOnlyShowMusicWhenPlaying
+                        )
+                    }
                 }
             }
 
